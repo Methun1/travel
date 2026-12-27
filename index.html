@@ -44,6 +44,7 @@ h3.sec{font-size:20px;margin:28px 0 10px}
 .note.r{background:var(--redbg);color:var(--red)}.note a{color:inherit;font-weight:700}
 .note button{font-weight:700;text-decoration:underline;padding:8px 0;display:block}
 .srch{width:100%;min-height:48px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:17px}
+.cs{display:block;margin:12px 0 4px}.cs select{display:block;width:100%;min-height:48px;margin-top:4px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:12px -18px 4px;padding:2px 18px 6px;scrollbar-width:none}
 .chips button{white-space:nowrap;background:var(--chip);border-radius:99px;padding:0 15px;min-height:40px;font-size:15px;font-weight:600}
 .chips button.on{background:var(--deep);color:var(--on)}
@@ -100,15 +101,18 @@ const put=(s,v)=>wrap(db.transaction(s,'readwrite').objectStore(s).put(v)),all=s
 const photosOf=async p=>{const a=await wrap(db.transaction('photos').objectStore('photos').index('p').getAll(p.key));return a.filter(x=>!x.hide).sort((a,b)=>a.n-b.n)};
 const urls=new Map();const url=x=>{if(!urls.has(x.k))urls.set(x.k,URL.createObjectURL(x.b));return urls.get(x.k)};
 /* ---------- data file ---------- */
-async function loadPack(text){
+async function loadFile(text){
   let d;try{d=JSON.parse(text)}catch(e){throw Error('That file is not a Ghuri data file.')}
+  const l=d.format==='ghuri-library'&&Array.isArray(d.packs)?d.packs:[d];let n=0;
+  for(const k of l){if(l.length>1)toast(`Loading ${k.title}…`);await loadPack(k);n+=k.places.length}
+  await refresh();return{n,c:l.length}}
+async function loadPack(d){
   if(d.format!=='ghuri-pack'||!Array.isArray(d.places))throw Error('That file is not a Ghuri data file.');
   const ph=d.photos||{};delete d.photos;
   for(const p of d.places){let n=0;for(const k of p.ph||[]){const x=ph[k];if(!x)continue;
     const m=/^data:(image\/\w+);base64,(.+)$/.exec(x.d);if(!m)continue;const bin=atob(m[2]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
     await put('photos',{k:d.id+':'+p.id+':b'+n,p:d.id+':'+p.id,n:n++,b:new Blob([u],{type:m[1]}),c:x.c,t:x.t,src:'book'})}}
-  await put('packs',d);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  await refresh();return d}
+  await put('packs',d);try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
 async function refresh(){packs=await all('packs');places=[];byId={};for(const k of packs)for(const p of k.places){const o={...p,key:k.id+':'+p.id,pack:k};places.push(o);byId[o.key]=o}
   thumbs={};for(const x of await all('photos'))if(!x.hide&&(!thumbs[x.p]||x.n<thumbs[x.p].n))thumbs[x.p]=x}
 let thumbs={};
@@ -127,9 +131,9 @@ const queue=()=>sorted(places.filter(p=>!st.vis[p.key]&&!st.skip[p.key]&&!status
 /* ---------- views ---------- */
 const th=p=>`<span class="th">${thumbs[p.key]?`<img alt="" src="${url(thumbs[p.key])}">`:esc(p.n[0])}</span>`;
 const tag=p=>{const s=status(p);return st.vis[p.key]?'<span class="tag ok">✓ Visited</span>':s?`<span class="tag ${s.k==='closed'?'':'am'}">${s.t}</span>`:st.skip[p.key]?'<span class="tag am">Skipped</span>':''};
-const li=(x,o)=>`<button class="li" data-open="${esc(x.p.key)}">${th(x.p)}<span class="mid"><b>${esc(x.p.n)}</b><span class="mut sm">${esc(x.p.c)}, ${esc(x.p.t)}</span> ${tag(x.p)}</span>${o?`<span class="km">${kmt(x.d)}</span>`:''}</button>`;
+const li=(x,o)=>`<button class="li" data-open="${esc(x.p.key)}">${th(x.p)}<span class="mid"><b>${esc(x.p.n)}</b><span class="mut sm">${packs.length>1&&!st.ct?esc(x.p.pack.title)+' · ':''}${esc(x.p.c)}, ${esc(x.p.t)}</span> ${tag(x.p)}</span>${o?`<span class="km">${kmt(x.d)}</span>`:''}</button>`;
 function vNext(){const el=$('#t-next');
-  if(!places.length){el.innerHTML=`<div class="top"><h1>Ghuri</h1></div><p>Your own travel guide: the nearest place worth visiting, one after another.</p><div class="box"><h2 style="font-size:22px">Load your data file</h2><p class="mut">Choose <b>ghuri-bangladesh.json</b>. It holds the places and photos, and stays only on this device. You do this once.</p><button class="btn go" style="width:100%" data-act="file">Choose the file</button></div>`;return}
+  if(!places.length){el.innerHTML=`<div class="top"><h1>Ghuri</h1></div><p>Your own travel guide: the nearest place worth visiting, one after another.</p><div class="box"><h2 style="font-size:22px">Load your data file</h2><p class="mut">Choose <b>ghuri-all.json</b>. It holds the places and photos, and stays only on this device. You do this once.</p><button class="btn go" style="width:100%" data-act="file">Choose the file</button></div>`;return}
   if(!st.home){el.innerHTML=`<div class="top"><h1>Where do you live?</h1></div><p class="mut">The app starts from here and finds the nearest place.</p>${townPick()}`;bindTown();return}
   const o=origin(),q=queue(),skipd=places.filter(p=>!st.vis[p.key]&&status(p)).length,seen=places.filter(p=>st.vis[p.key]).length;
   let h=`<div class="top"><div><button class="link" data-act="home">From ${esc(o.n)} – change</button><h1>Next place</h1></div><span class="mut sm">${seen} of ${places.length} visited</span></div>
@@ -142,24 +146,30 @@ function vNext(){const el=$('#t-next');
   if(skipd)h+=`<p><button class="link" data-goto="closed">${skipd} ${skipd===1?'place is':'places are'} left out: closed or unsafe now</button></p>`;
   h+=`<p class="mut sm">Distances are straight lines, so the road is longer.</p>`;el.innerHTML=h;autoPhotos(q[0]&&q[0].p)}
 const cats=()=>[...new Set(places.map(p=>p.c))].sort();
+const inC=k=>!st.ct||st.ct===k.id||st.ct==='r:'+k.area,byT=(a,b)=>a.title.localeCompare(b.title),pgT=g=>!g||g==='none'?'':/^\d/.test(g)?', p. '+esc(g):', '+esc(g);
+const cPick=()=>{const ar=[...new Set(packs.map(k=>k.area||'Other'))];return`<label class="cs"><span class="mut sm">Country or region</span><select id="cs" aria-label="Country or region"><option value="">Whole world, ${packs.length} guides</option>${ar.map(a=>`<optgroup label="${esc(a)}"><option value="r:${esc(a)}" ${st.ct==='r:'+a?'selected':''}>All of ${esc(a)}</option>${packs.filter(k=>(k.area||'Other')===a).sort(byT).map(k=>`<option value="${esc(k.id)}" ${st.ct===k.id?'selected':''}>${esc(k.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>`};
+const cChips=()=>packs.length>12?cPick():packs.length>1?`<div class="chips" aria-label="Country"><button data-ct="" class="${st.ct?'':'on'}">All countries</button>${[...packs].sort((a,b)=>a.title.localeCompare(b.title)).map(k=>`<button data-ct="${esc(k.id)}" class="${st.ct===k.id?'on':''}">${esc(k.title)}</button>`).join('')}</div>`:'';
 function vPlaces(){const el=$('#t-places');if(!places.length){el.innerHTML='<div class="top"><h1>Places</h1></div><p class="mut">Load your data file on the Next tab first.</p>';return}
-  el.innerHTML=`<div class="top"><h1>Places</h1></div><input class="srch" id="q" type="search" placeholder="Search place, food or activity" aria-label="Search" value="${esc(st.q)}"><div class="chips" id="fc"></div><div id="pl"></div>`;$('#q').oninput=e=>{st.q=e.target.value;listP()};listP()}
+  el.innerHTML=`<div class="top"><h1>Places</h1></div><input class="srch" id="q" type="search" placeholder="Search place, food or activity" aria-label="Search" value="${esc(st.q)}">${cChips()}<div class="chips" id="fc"></div><div id="pl"></div>`;$('#q').oninput=e=>{st.q=e.target.value;listP()};listP()}
 function listP(){const fs=[['todo','To visit'],['all','All'],['visited','Visited'],['closed','Closed now'],['skipped','Skipped'],...cats().map(c=>['c:'+c,c])];
   $('#fc').innerHTML=fs.map(([k,t])=>`<button data-f="${esc(k)}" class="${st.f===k?'on':''}">${esc(t)}</button>`).join('');
   const f=st.f,w=st.q.toLowerCase().trim().split(/\s+/).filter(Boolean),o=origin();
-  const l=places.filter(p=>(w.length||f==='all'||(f==='todo'?!st.vis[p.key]&&!st.skip[p.key]:f==='visited'?st.vis[p.key]:f==='closed'?status(p):f==='skipped'?st.skip[p.key]:'c:'+p.c===f))&&w.every(x=>(p._t??=[p.n,p.bn,p.r,p.c,p.s,...p.see,...p.do,...p.eat].join(' ').toLowerCase()).includes(x)));
-  $('#pl').innerHTML=l.length?sorted(l,o).map(x=>li(x,o)).join(''):'<p class="mut">Nothing here.</p>'}
-function vTrips(){const el=$('#t-trips'),now=today().getMonth();let h='<div class="top"><h1>Trips</h1></div>';
-  for(const k of packs){h+=(k.trips||[]).map((t,i)=>{const n=t.st.filter(s=>st.vis[k.id+':'+s]).length;return`<button class="box" style="width:100%;text-align:left;display:block" data-trip="${esc(k.id)}|${i}"><b style="font:700 20px ui-serif,Georgia,serif">${esc(t.n)}</b><br><span class="mut">${esc(t.d)}. ${esc(t.s)}</span><div class="prog"><i style="width:${n/t.st.length*100}%"></i></div><span class="mut sm">${n} of ${t.st.length} stops visited</span></button>`}).join('');
-  if(k.months)h+=`<h3 class="sec">When to go</h3>`+k.months.map((m,i)=>`<div class="mon ${i===now?'now':''}"><b>${esc(m[0])}</b><span>${esc(m[1])}<br><span class="mut sm">${m[2].map(esc).join('; ')}</span></span></div>`).join('');
-  if(k.food)h+=`<h3 class="sec">Food to try</h3>`+k.food.map(m=>`<div class="mon"><b style="width:118px">${esc(m[0])}</b><span class="mut">${esc(m[1])}</span></div>`).join('')}
+  const l=places.filter(p=>inC(p.pack)&&(w.length||f==='all'||(f==='todo'?!st.vis[p.key]&&!st.skip[p.key]:f==='visited'?st.vis[p.key]:f==='closed'?status(p):f==='skipped'?st.skip[p.key]:'c:'+p.c===f))&&w.every(x=>(p._t??=[p.n,p.bn,p.r,p.c,p.pack.title,p.s,...p.see,...p.do,...p.eat].join(' ').toLowerCase()).includes(x)));
+  const a=sorted(l,o),mx=st.mx||60;$('#pl').innerHTML=a.length?`<p class="mut sm">${a.length} ${a.length===1?'place':'places'}</p>`+a.slice(0,mx).map(x=>li(x,o)).join('')+(a.length>mx?`<button class="btn" style="width:100%;margin-top:12px" data-act="more">Show more</button>`:''):'<p class="mut">Nothing here.</p>'}
+function vTrips(){const el=$('#t-trips'),now=today().getMonth();let h='<div class="top"><h1>Trips</h1></div>'+cChips();
+  const ks=packs.filter(inC),many=ks.length>1;
+  for(const k of ks){if(many&&(k.trips||[]).length)h+=`<h3 class="sec">${esc(k.title)}</h3>`;h+=(k.trips||[]).map((t,i)=>{const n=t.st.filter(s=>st.vis[k.id+':'+s]).length;return`<button class="box" style="width:100%;text-align:left;display:block" data-trip="${esc(k.id)}|${i}"><b style="font:700 20px ui-serif,Georgia,serif">${esc(t.n)}</b><br><span class="mut">${esc(t.d)}. ${esc(t.s)}</span><div class="prog"><i style="width:${n/t.st.length*100}%"></i></div><span class="mut sm">${n} of ${t.st.length} stops visited</span></button>`}).join('');
+  if(k.visa&&!many)h+=`<h3 class="sec">Visa on a Bangladeshi passport</h3><div class="box">${esc(k.visa)}.<p class="mut sm" style="margin:6px 0 0">Checked ${esc(k.checked)}. Rules change often, so confirm before you book.</p></div>`;
+  if(k.months&&!many)h+=`<h3 class="sec">When to go</h3>`+k.months.map((m,i)=>`<div class="mon ${i===now?'now':''}"><b>${esc(m[0])}</b><span>${esc(m[1])}<br><span class="mut sm">${m[2].map(esc).join('; ')}</span></span></div>`).join('');
+  if(k.food&&!many)h+=`<h3 class="sec">Food to try</h3>`+k.food.map(m=>`<div class="mon"><b style="width:118px">${esc(m[0])}</b><span class="mut">${esc(m[1])}</span></div>`).join('')}
+  if(many)h+='<p class="mut">Pick one country above to see the visa rule, when to go and what to eat.</p>';
   el.innerHTML=packs.length?h:h+'<p class="mut">Load your data file on the Next tab first.</p>'}
 function vMore(){const el=$('#t-more'),need=places.filter(p=>!thumbs[p.key]).length;
   el.innerHTML=`<div class="top"><h1>More</h1></div>
   <div class="box"><b>Home</b><p class="mut">${st.home?esc(st.home.n):'Not set'}</p><button class="btn" style="width:100%" data-act="home">Change home</button></div>
-  <div class="box"><b>Photos</b><p class="mut">${need?`${need} places have no photo in the book. The app can take free photos for them from Wikimedia Commons and keep them for offline use. Best on Wi-Fi.`:'Every place has a photo.'}</p>${need?'<button class="btn go" style="width:100%" data-act="photos">Download missing photos</button>':''}<p class="mut sm" id="pst"></p></div>
+  <div class="box"><b>Photos</b><p class="mut">${need?`${need} places have no photo yet. Opening a place fetches its photos. You can also download them for the 100 nearest places at a time, free from Wikimedia Commons, for offline use. Best on Wi-Fi.`:'Every place has a photo.'}</p>${need?'<button class="btn go" style="width:100%" data-act="photos">Download photos for the next 100</button>':''}<p class="mut sm" id="pst"></p></div>
   <div class="box"><b>Backup</b><p class="mut">Saves your visited list, notes and home. Keep it in Files or iCloud.</p><div class="row"><button class="btn" data-act="backup">Save backup</button><button class="btn" data-act="restore">Restore</button></div></div>
-  <div class="box"><b>Guide data</b>${packs.map(k=>`<p class="mut">${esc(k.title)}: ${k.places.length} places. ${esc(k.source)}. News checked ${esc(k.checked)}.</p>`).join('')||'<p class="mut">None loaded.</p>'}<button class="btn" style="width:100%" data-act="file">Load or update a data file</button></div>
+  <div class="box"><b>Guide data</b><p class="mut">${places.length} places in ${packs.length} guides.</p>${packs.length?'<details><summary>Books used</summary>'+[...packs].sort(byT).map(k=>`<p class="mut sm">${esc(k.title)}: ${k.places.length} places. ${esc(k.source)}. Checked ${esc(k.checked)}.</p>`).join('')+'</details>':''}${packs.length?'':'<p class="mut">None loaded.</p>'}<button class="btn" style="width:100%;margin-top:10px" data-act="file">Load or update a data file</button></div>
   <div class="box"><b>Exchange rate</b><p class="mut" id="fx">Loading…</p></div>
   <p class="mut sm">Towns: GeoNames (CC BY). Weather and town search: Open-Meteo. Opening hours: © OpenStreetMap contributors. Rates: ExchangeRate-API.</p>`;fx()}
 async function fx(){const e=$('#fx');try{const c=ls.get('fx',null);let d=c&&Date.now()-c.at<432e5?c:null;if(!d){const r=await(await fetch('https://open.er-api.com/v6/latest/USD')).json();d={at:Date.now(),bdt:r.rates.BDT,inr:r.rates.INR};ls.set('fx',d)}e.textContent=`1 US dollar = ${d.bdt.toFixed(2)} taka. 1 Indian rupee = ${(d.bdt/d.inr).toFixed(2)} taka.`}catch(_){e.textContent='Needs internet.'}}
@@ -177,12 +187,12 @@ async function openP(key){const p=byId[key];if(!p)return;$('#toast').classList.r
   const al=p.alert?`<div class="note ${p.closed===1&&!st.opened[key]?'r':''}"><b>Update, ${esc(p.alert.d)}.</b> ${esc(p.alert.t)} ${safe(p.alert.u)?`<a href="${safe(p.alert.u)}" target="_blank" rel="noopener">Source</a>`:''}${p.closed?`<button data-reopen="${esc(key)}">${st.opened[key]?'Mark as closed again':'It is open again: add it back to my list'}</button>`:''}</div>`:'';
   sheet(`<div class="car" id="car"><div class="none" style="width:100%">Loading photos…</div></div><div class="in"><h1 style="font-size:30px;margin-top:18px">${esc(p.n)}</h1><span class="mut">${esc(p.bn)}</span> ${tag(p)}
   <div class="facts"><span>${esc(p.r)}</span><span>${esc(p.t)}</span>${o?`<span>${kmt(km(o.ll,p.ll))} from ${esc(o.n)}</span>`:''}</div>
-  ${s&&s.k==='season'?`<div class="note r"><b>${s.t}.</b></div>`:''}${al}<p style="font-size:18px">${esc(p.s)}</p>${p.best?`<p><b>Best time:</b> ${esc(p.best)}</p>`:''}
+  ${s&&s.k==='season'?`<div class="note r"><b>${s.t}.</b></div>`:''}${al}<p style="font-size:18px">${esc(p.s)}</p>${p.best?`<p><b>Best time:</b> ${esc(p.best)}</p>`:''}${p.pack.visa?`<p><b>Visa:</b> ${esc(p.pack.visa)}.</p>`:''}
   ${ul('What to see',p.see)}${ul('Fun things to do',p.do)}${ul('Food to taste',p.eat)}${ul('Getting there',p.route)}${ul('Suggested plan',p.plan)}${ul('Good to know',p.tip)}
   <h3 class="sec">Live now</h3><div class="box"><b>Weather</b><div id="wx" class="mut">Loading…</div></div><div class="box"><b>Opening hours</b><div id="oh" class="mut">Loading…</div></div>
   <div class="lk"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${g(p.mq)}">Directions</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${g(p.mq)}">Hours & tickets</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/travel/search?q=${encodeURIComponent('hotels in '+p.stay+', '+p.pack.country)}">Hotel prices</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=nws&q=${encodeURIComponent(p.mq+' tourist')}">Latest news</a>${p.pack.country==='Bangladesh'?'':`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(p.pack.country+' official visa for Bangladeshi citizens')}">Visa rules</a>`}</div>
   <h3 class="sec">My notes</h3><textarea id="nt" placeholder="What you liked, who you went with…" aria-label="My notes">${esc(st.notes[key]||'')}</textarea>
-  <p class="mut sm">Short version in our own words, from ${esc(p.pack.source)}, p. ${esc(p.pg)}. Restaurants and routes are from that book, so check they are still there.</p></div>
+  <p class="mut sm">Short version in our own words, from ${esc(p.pack.source)}${pgT(p.pg)}. Routes and places to eat can change, so check before you go.</p></div>
   <div class="bar"><div class="row">${v?`<button class="btn" data-unvis="${esc(key)}">✓ Visited ${new Date(v.at).toLocaleDateString('en-GB')} – undo</button>`:`<button class="btn go" data-vis="${esc(key)}">✓ Visited</button><button class="btn" data-skip="${esc(key)}">${st.skip[key]?'Unskip':'Skip'}</button>`}</div></div>`);
   $('#nt').oninput=e=>{st.notes[key]=e.target.value;save()};car(p);wx(p);oh(p)}
 async function car(p){let a=await photosOf(p);if(cur!==p.key)return;const draw=a=>$('#car').innerHTML=a.map(x=>`<figure><img alt="${esc(x.t||p.n)}" src="${url(x)}"><figcaption><span>${x.t?esc(x.t)+'. ':''}${esc(x.c)}${safe(x.l)?` <a href="${safe(x.l)}" target="_blank" rel="noopener">Source</a>`:''}</span>${x.src==='book'?'':`<button data-hide="${esc(x.k)}">Wrong photo</button>`}</figcaption></figure>`).join('')||`<div class="none" style="width:100%">${navigator.onLine?'No free photo found':'Photos load when you are online'}</div>`;
@@ -193,7 +203,7 @@ async function webPhotos(p,max=3){const ask=async q=>{const r=await fetch('https
   try{const w=p.q.split(' ');let l=await ask(p.q);if(!l.length&&w.length>2)l=await ask(w.slice(0,2).join(' '));let n=10,ok=0;for(const x of l.slice(0,max)){try{const r=await fetch(x.thumburl);if(!r.ok)continue;const m=x.extmetadata||{};await put('photos',{k:p.key+':w'+n,p:p.key,n:n++,b:await r.blob(),src:'web',t:'',c:'Photo: '+(strip((m.Artist||{}).value)||'unknown')+', '+strip((m.LicenseShortName||{}).value)+', Wikimedia Commons',l:x.descriptionurl});ok++}catch(e){}}
     if(ok||!l.length)ls.set('tried:'+p.key,1);if(ok){const a=await photosOf(p);thumbs[p.key]=a[0]}return ok}catch(e){return -1}}
 let busy=0;async function autoPhotos(p){if(!p||thumbs[p.key]||busy||!navigator.onLine||ls.get('tried:'+p.key,0))return;busy=1;const n=await webPhotos(p);busy=0;if(n>0&&st.tab==='next'&&!cur)vNext()}
-async function allPhotos(b){b.disabled=true;const l=places.filter(p=>!thumbs[p.key]);let i=0,got=0,bad=0;for(const p of l){$('#pst')&&($('#pst').textContent=`Getting ${++i} of ${l.length}: ${p.n}`);const n=await webPhotos(p,2);if(n>0)got++;if(n<0&&++bad>2)break}const m=bad>2?'Stopped: no connection to Wikimedia. Try again later.':`Done. Photos added for ${got} of ${l.length} places.`;if(st.tab==='more')vMore();$('#pst')&&($('#pst').textContent=m)}
+async function allPhotos(b){b.disabled=true;const l=sorted(places.filter(p=>!thumbs[p.key]),origin()).slice(0,100).map(x=>x.p);let i=0,got=0,bad=0;for(const p of l){$('#pst')&&($('#pst').textContent=`Getting ${++i} of ${l.length}: ${p.n}`);const n=await webPhotos(p,2);if(n>0)got++;if(n<0&&++bad>2)break}const m=bad>2?'Stopped: no connection to Wikimedia. Try again later.':`Done. Photos added for ${got} of ${l.length} places.`;if(st.tab==='more')vMore();$('#pst')&&($('#pst').textContent=m)}
 /* ---------- live ---------- */
 const WC=c=>c===0?'Clear':c<3?'Partly cloudy':c===3?'Cloudy':c<50?'Fog':c<60?'Drizzle':c<70?'Rain':c<80?'Snow':c<83?'Showers':'Thunder';
 async function wx(p){try{const d=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.ll[0]}&longitude=${p.ll[1]}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,precipitation_probability_max&timezone=auto&forecast_days=5`)).json();if(cur!==p.key)return;
@@ -206,7 +216,7 @@ function go(t){$('#toast').classList.remove('on');st.tab=t;document.querySelecto
 function visit(k){st.vis[k]={at:+today()};delete st.skip[k];save();const n=queue()[0];if(cur)closeSheet();else{render()}if(st.tab==='next')scrollTo(0,0);toast(n?`Visited! Next: ${n.p.n}`:'Visited! That was the last one.',()=>{delete st.vis[k]})}
 function saveFile(name,text){const f=new File([text],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})&&/iP(hone|ad)/.test(navigator.userAgent))return navigator.share({files:[f]}).catch(()=>{});const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
 async function setBasis(k){if(k==='here'){toast('Finding you…');try{st.here=await geo();$('#toast').classList.remove('on')}catch(e){toast(e.message);return}}if(k==='last'&&!lastVisit()){toast('Tick a place as visited first.');return}st.basis=k;save();render()}
-const acts={file:()=>$('#file').click(),restore:()=>$('#bfile').click(),close:closeSheet,
+const acts={more:()=>{st.mx=(st.mx||60)+60;listP()},file:()=>$('#file').click(),restore:()=>$('#bfile').click(),close:closeSheet,
   home:()=>{sheet(`<div class="in" style="padding-top:calc(env(safe-area-inset-top) + 70px)"><h1 style="font-size:28px;margin-bottom:14px">Where do you live?</h1>${townPick()}</div>`);bindTown()},
   geo:async()=>{toast('Finding you…');try{const ll=await geo();const t=TOWNS.map(t=>[t,km(ll,[t[1],t[2]])]).sort((a,b)=>a[1]-b[1])[0];setHome(t[1]<40?t[0][0]:'my home',ll);$('#toast').classList.remove('on')}catch(e){toast(e.message)}},
   photos:e=>allPhotos(e),backup:()=>saveFile('ghuri-backup.json',JSON.stringify({format:'ghuri-backup',home:st.home,vis:st.vis,skip:st.skip,opened:st.opened,notes:st.notes}))};
@@ -215,11 +225,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(d.t)go(d.t);else if(d.act)acts[d.act](b);else if(d.open)openP(d.open);else if(d.basis)setBasis(d.basis);else if(d.vis)visit(d.vis);
   else if(d.unvis){delete st.vis[d.unvis];save();const k=d.unvis;closeSheet();openP(k)}
   else if(d.skip){const k=d.skip;if(st.skip[k])delete st.skip[k];else st.skip[k]=1;save();if(cur)closeSheet();else render();toast(st.skip[k]?'Skipped for now':'Back on your list',()=>{if(st.skip[k])delete st.skip[k];else st.skip[k]=1})}
-  else if(d.f){st.f=d.f;listP()}else if(d.goto){st.f=d.goto;st.q='';go('places')}else if(d.town){const t=JSON.parse(d.town);setHome(t[0],[t[1],t[2]])}
+  else if('ct'in d){st.ct=d.ct;const y=scrollY;render();scrollTo(0,y)}
+  else if(d.f){st.f=d.f;st.mx=60;listP()}else if(d.goto){st.f=d.goto;st.q='';go('places')}else if(d.town){const t=JSON.parse(d.town);setHome(t[0],[t[1],t[2]])}
   else if(d.reopen){const k=d.reopen;if(st.opened[k])delete st.opened[k];else st.opened[k]=1;save();openP(k)}
   else if(d.hide){const x=await wrap(db.transaction('photos').objectStore('photos').get(d.hide));if(x){x.hide=1;x.b=new Blob([]);await put('photos',x);const p=byId[cur],a=await photosOf(p);if(a[0])thumbs[p.key]=a[0];else delete thumbs[p.key];car(p)}}
-  else if(d.trip){const[a,i]=d.trip.split('|'),k=packs.find(x=>x.id===a),t=k.trips[i];sheet(`<div class="in" style="padding-top:calc(env(safe-area-inset-top) + 70px)"><h1 style="font-size:30px">${esc(t.n)}</h1><p class="mut">${esc(t.d)}. ${esc(t.s)}</p>${t.st.map((s,j)=>{const p=byId[a+':'+s],q=j&&byId[a+':'+t.st[j-1]];return li({p,d:q?km(q.ll,p.ll):0},!!j)}).join('')}<p class="mut sm">Distance is from the stop before it. Route from ${esc(k.source)}, p. ${esc(t.pg)}.</p></div>`)}});
-$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Loading the guide…');try{const d=await loadPack(await f.text());toast(`${d.places.length} places loaded`);render()}catch(x){toast(x.message||'Could not load that file.')}};
+  else if(d.trip){const[a,i]=d.trip.split('|'),k=packs.find(x=>x.id===a),t=k.trips[i];sheet(`<div class="in" style="padding-top:calc(env(safe-area-inset-top) + 70px)"><h1 style="font-size:30px">${esc(t.n)}</h1><p class="mut">${esc(t.d)}. ${esc(t.s)}</p>${t.st.map((s,j)=>{const p=byId[a+':'+s],q=j&&byId[a+':'+t.st[j-1]];return li({p,d:q?km(q.ll,p.ll):0},!!j)}).join('')}<p class="mut sm">Distance is from the stop before it. Based on ${esc(k.source)}${pgT(t.pg)}.</p></div>`)}});
+document.addEventListener('change',e=>{if(e.target.id==='cs'){st.ct=e.target.value;st.mx=60;render();scrollTo(0,0)}});
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Loading the guide…');try{const d=await loadFile(await f.text());toast(d.c>1?`${d.n} places in ${d.c} countries loaded`:`${d.n} places loaded`);render()}catch(x){toast(x.message||'Could not load that file.')}};
 $('#bfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.format!=='ghuri-backup')throw 0;for(const k of['home','vis','skip','opened','notes'])if(d[k])st[k]=d[k];save();render();toast('Backup restored')}catch(x){toast('That is not a Ghuri backup.')}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('on'))closeSheet()});
 (async()=>{try{db=await idb();await refresh()}catch(e){toast('This browser is blocking storage. Turn off private browsing.')}render()})();

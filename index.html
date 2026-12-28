@@ -54,6 +54,10 @@ nav button{flex:1;min-height:58px;font-size:13px;font-weight:600;color:var(--mut
 nav button.on{color:var(--deep)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch;display:none}
 .sheet.on{display:block}
+.shb{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:max(14px,calc(50vw - 326px));z-index:22;min-height:44px;padding:0 16px;border-radius:99px;background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 2px 10px #0004;display:inline-flex;align-items:center;gap:8px}
+.shr{position:fixed;inset:0;z-index:30;background:#0008;display:none;align-items:flex-end;justify-content:center}.shr.on{display:flex}
+.shr>div{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 18px)}
+.shr h2{font-size:24px}.shr .pv{height:32vh;overflow-y:auto;border:1px solid var(--line);border-radius:14px;margin:14px 0;background:var(--chip);display:flex;justify-content:center;align-items:flex-start}.shr .pv img{width:62%;display:block;margin:12px 0;box-shadow:0 2px 12px #0003}.shr .pv p{margin:auto}.shr .row{margin-top:10px}
 .in{max-width:680px;margin:auto;padding:0 18px calc(env(safe-area-inset-bottom) + 100px)}
 .x{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:max(14px,calc(50vw - 326px));z-index:3;background:var(--card);color:var(--ink);border-radius:99px;min-height:44px;padding:0 17px;font-weight:700;box-shadow:0 2px 10px #0004}
 .car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;max-width:680px;margin:auto;background:var(--chip);scrollbar-width:none;aspect-ratio:4/3}
@@ -85,6 +89,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 <button data-t="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>More</button>
 </div></nav>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="shr" id="shr" role="dialog" aria-modal="true" aria-label="Share this place"></div>
 <div class="toast" id="toast" role="status"></div>
 <input type="file" id="file" accept=".json,application/json"><input type="file" id="bfile" accept=".json,application/json">
 <script>
@@ -181,11 +186,12 @@ const geo=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.g
 /* ---------- place sheet ---------- */
 let cur=null,back=0;
 function sheet(h){back=scrollY;const s=$('#sheet');s.innerHTML='<button class="x" data-act="close">Close</button>'+h;s.classList.add('on');s.scrollTop=0;document.body.style.overflow='hidden'}
-function closeSheet(){$('#sheet').classList.remove('on');$('#sheet').innerHTML='';document.body.style.overflow='';cur=null;render();scrollTo(0,back)}
+function closeSheet(){closeShare();$('#sheet').classList.remove('on');$('#sheet').innerHTML='';document.body.style.overflow='';cur=null;render();scrollTo(0,back)}
 const ul=(t,a)=>a&&a.length?`<h3 class="sec">${t}</h3><ul class="l">${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+let carP=null;
 async function openP(key){const p=byId[key];if(!p)return;$('#toast').classList.remove('on');cur=key;const o=origin(),s=status(p),v=st.vis[key],g=q=>encodeURIComponent(q+', '+p.pack.country);
   const al=p.alert?`<div class="note ${p.closed===1&&!st.opened[key]?'r':''}"><b>Update, ${esc(p.alert.d)}.</b> ${esc(p.alert.t)} ${safe(p.alert.u)?`<a href="${safe(p.alert.u)}" target="_blank" rel="noopener">Source</a>`:''}${p.closed?`<button data-reopen="${esc(key)}">${st.opened[key]?'Mark as closed again':'It is open again: add it back to my list'}</button>`:''}</div>`:'';
-  sheet(`<div class="car" id="car"><div class="none" style="width:100%">Loading photos…</div></div><div class="in"><h1 style="font-size:30px;margin-top:18px">${esc(p.n)}</h1><span class="mut">${esc(p.bn)}</span> ${tag(p)}
+  sheet(`<button class="shb" data-act="share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>Share</button><div class="car" id="car"><div class="none" style="width:100%">Loading photos…</div></div><div class="in"><h1 style="font-size:30px;margin-top:18px">${esc(p.n)}</h1><span class="mut">${esc(p.bn)}</span> ${tag(p)}
   <div class="facts"><span>${esc(p.r)}</span><span>${esc(p.t)}</span>${o?`<span>${kmt(km(o.ll,p.ll))} from ${esc(o.n)}</span>`:''}</div>
   ${s&&s.k==='season'?`<div class="note r"><b>${s.t}.</b></div>`:''}${al}<p style="font-size:18px">${esc(p.s)}</p>${p.best?`<p><b>Best time:</b> ${esc(p.best)}</p>`:''}${p.pack.visa?`<p><b>Visa:</b> ${esc(p.pack.visa)}.</p>`:''}
   ${ul('What to see',p.see)}${ul('Fun things to do',p.do)}${ul('Food to taste',p.eat)}${ul('Getting there',p.route)}${ul('Suggested plan',p.plan)}${ul('Good to know',p.tip)}
@@ -194,7 +200,7 @@ async function openP(key){const p=byId[key];if(!p)return;$('#toast').classList.r
   <h3 class="sec">My notes</h3><textarea id="nt" placeholder="What you liked, who you went with…" aria-label="My notes">${esc(st.notes[key]||'')}</textarea>
   <p class="mut sm">Short version in our own words, from ${esc(p.pack.source)}${pgT(p.pg)}. Routes and places to eat can change, so check before you go.</p></div>
   <div class="bar"><div class="row">${v?`<button class="btn" data-unvis="${esc(key)}">✓ Visited ${new Date(v.at).toLocaleDateString('en-GB')} – undo</button>`:`<button class="btn go" data-vis="${esc(key)}">✓ Visited</button><button class="btn" data-skip="${esc(key)}">${st.skip[key]?'Unskip':'Skip'}</button>`}</div></div>`);
-  $('#nt').oninput=e=>{st.notes[key]=e.target.value;save()};car(p);wx(p);oh(p)}
+  $('#nt').oninput=e=>{st.notes[key]=e.target.value;save()};carP=car(p);wx(p);oh(p)}
 async function car(p){let a=await photosOf(p);if(cur!==p.key)return;const draw=a=>$('#car').innerHTML=a.map(x=>`<figure><img alt="${esc(x.t||p.n)}" src="${url(x)}"><figcaption><span>${x.t?esc(x.t)+'. ':''}${esc(x.c)}${safe(x.l)?` <a href="${safe(x.l)}" target="_blank" rel="noopener">Source</a>`:''}</span>${x.src==='book'?'':`<button data-hide="${esc(x.k)}">Wrong photo</button>`}</figcaption></figure>`).join('')||`<div class="none" style="width:100%">${navigator.onLine?'No free photo found':'Photos load when you are online'}</div>`;
   if(a.length)draw(a);if(!a.some(x=>x.src==='web')&&!ls.get('tried:'+p.key,0)){await webPhotos(p);a=await photosOf(p);if(cur===p.key)draw(a)}else if(!a.length)draw(a)}
 /* ---------- free photos ---------- */
@@ -204,6 +210,57 @@ async function webPhotos(p,max=3){const ask=async q=>{const r=await fetch('https
     if(ok||!l.length)ls.set('tried:'+p.key,1);if(ok){const a=await photosOf(p);thumbs[p.key]=a[0]}return ok}catch(e){return -1}}
 let busy=0;async function autoPhotos(p){if(!p||thumbs[p.key]||busy||!navigator.onLine||ls.get('tried:'+p.key,0))return;busy=1;const n=await webPhotos(p);busy=0;if(n>0&&st.tab==='next'&&!cur)vNext()}
 async function allPhotos(b){b.disabled=true;const l=sorted(places.filter(p=>!thumbs[p.key]),origin()).slice(0,100).map(x=>x.p);let i=0,got=0,bad=0;for(const p of l){$('#pst')&&($('#pst').textContent=`Getting ${++i} of ${l.length}: ${p.n}`);const n=await webPhotos(p,2);if(n>0)got++;if(n<0&&++bad>2)break}const m=bad>2?'Stopped: no connection to Wikimedia. Try again later.':`Done. Photos added for ${got} of ${l.length} places.`;if(st.tab==='more')vMore();$('#pst')&&($('#pst').textContent=m)}
+/* ---------- share as picture or PDF ---------- */
+/* Drawn on this phone, so it works offline. Notes, visits and home are never put in it. */
+const SH={W:1080,M:64,ink:'#10302e',mut:'#5b716e',deep:'#0d5c56',line:'#d9e3df',bg:'#ffffff',serif:'ui-serif,"New York",Georgia,serif',sans:'-apple-system,system-ui,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif'};
+let shFiles=[],shRun=0;
+const mapUrl=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.mq+', '+p.pack.country);
+async function shImgs(p){const o=[];for(const x of(await photosOf(p)).slice(0,3)){try{const i=new Image();i.src=url(x);await i.decode();o.push({i,c:x.c||''})}catch(e){}}return o}
+function wrapT(c,t,w){const out=[];let l='';for(const x of String(t).split(/\s+/).filter(Boolean)){const n=l?l+' '+x:x;if(l&&c.measureText(n).width>w){out.push(l);l=x}else l=n}if(l)out.push(l);return out}
+/* Turns a place into small drawing steps, each with a height. k=1 keeps a step on the same page as the next one. */
+function shSteps(p,im,hero=600){const c=document.createElement('canvas').getContext('2d'),{W,M}=SH,w=W-2*M,S=[];
+  const gap=h=>S.push({h,g:1}),text=(t,f,col,lh,x=0,k=0,dot=0)=>{c.font=f;wrapT(c,t,w-x).forEach((l,i,a)=>S.push({h:lh,k:k||(i<a.length-1?1:0),d:(g,y)=>{g.font=f;g.fillStyle=col;g.textBaseline='alphabetic';g.fillText(l,M+x,y+lh*.74);if(dot&&!i){g.fillStyle=SH.deep;g.beginPath();g.arc(M+10,y+lh*.5,6,0,7);g.fill()}}}))};
+  const pic=(g,i,x,y,a,b)=>{const q=Math.max(a/i.naturalWidth,b/i.naturalHeight),sw=a/q,sh=b/q;g.drawImage(i,(i.naturalWidth-sw)/2,(i.naturalHeight-sh)/2,sw,sh,x,y,a,b)};
+  if(im[0])S.push({h:hero,d:(g,y)=>pic(g,im[0].i,0,y,W,hero)});
+  if(im[1]){const n=im.length-1,a=(W-10*(n-1))/n;S.push({h:n===1?460:330,d:(g,y)=>im.slice(1).forEach((x,i)=>pic(g,x.i,i*(a+10),y+10,a,n===1?450:320))})}
+  gap(im.length?34:64);
+  text(p.n,`700 60px ${SH.serif}`,SH.ink,70,0,1);if(p.bn)text(p.bn,`400 34px ${SH.sans}`,SH.mut,50,0,1);
+  text([p.r,p.r===p.pack.country?'':p.pack.country,p.t].filter(Boolean).join('  ·  '),`600 30px ${SH.sans}`,SH.deep,46);gap(16);
+  if(p.alert){const f=`400 29px ${SH.sans}`,t='Update, '+p.alert.d+'. '+p.alert.t,red=p.closed===1&&!st.opened[p.key];c.font=f;const L=wrapT(c,t,w-56),H=L.length*42+40;S.push({h:H,d:(g,y)=>{g.fillStyle=red?'#fdecea':'#fff3d9';g.beginPath();g.rect(M,y,w,H);g.fill();g.fillStyle=red?'#b3261e':'#6b4700';g.font=f;g.textBaseline='alphabetic';L.forEach((l,i)=>g.fillText(l,M+28,y+20+i*42+31))}});gap(22)}
+  text(p.s,`400 36px ${SH.sans}`,SH.ink,53);gap(12);
+  if(p.best)text('Best time: '+p.best,`600 31px ${SH.sans}`,SH.ink,46);
+  if(p.pack.visa)text('Visa on a Bangladeshi passport: '+p.pack.visa+'.',`400 31px ${SH.sans}`,SH.ink,46);
+  for(const[h,l]of[['What to see',p.see],['Fun things to do',p.do],['Food to taste',p.eat],['Getting there',p.route],['Suggested plan',p.plan],['Good to know',p.tip]])if(l&&l.length){gap(30);text(h,`700 41px ${SH.serif}`,SH.deep,58,0,1);l.forEach((x,i)=>{text(x,`400 33px ${SH.sans}`,SH.ink,48,36,0,1);if(i<l.length-1)gap(6)})}
+  gap(34);S.push({h:84,link:1,d:(g,y)=>{g.fillStyle=SH.deep;g.beginPath();g.rect(M,y,w,76);g.fill();g.fillStyle='#fff';g.textBaseline='alphabetic';g.font=`700 31px ${SH.sans}`;g.fillText('Find it on Google Maps: '+p.mq,M+28,y+49,w-56)}});gap(20);
+  const f=`400 24px ${SH.sans}`,cr=[...new Set(im.map(x=>x.c).filter(Boolean))];
+  if(cr.length)text(cr.join('. ')+'.',f,SH.mut,35);
+  text('Short version in our own words, from '+p.pack.source+(!p.pg||p.pg==='none'?'':/^\d/.test(p.pg)?', p. '+p.pg:', '+p.pg)+'. Places, prices and routes change, so check before you go. Made with Ghuri.',f,SH.mut,35);
+  return S}
+function shPages(S,H){const top=54,bot=54,P=[];if(!H){let y=0;const pg=[];for(const s of S){pg.push([s,y]);y+=s.h}return[{pg,h:Math.ceil(y+bot)}]}
+  let pg=[],y=0;for(let i=0;i<S.length;i++){const s=S[i];let need=s.h,j=i;while(S[j].k&&S[j+1])need+=S[++j].h;if(y+need>H-bot&&pg.length){P.push({pg,h:H});pg=[];y=top}if(s.g&&pg.length===0&&P.length)continue;pg.push([s,y]);y+=s.h}
+  if(pg.length)P.push({pg,h:H});return P}
+const shDraw=async(P,z)=>{const v=document.createElement('canvas');v.width=Math.round(SH.W*z);v.height=Math.round(P.h*z);const g=v.getContext('2d');g.scale(z,z);g.fillStyle=SH.bg;g.fillRect(0,0,SH.W,P.h);for(const[s,y]of P.pg)if(s.d)s.d(g,y);const b=await new Promise(o=>v.toBlob(o,'image/jpeg',.88));const r={b,w:v.width,h:v.height,link:(P.pg.find(x=>x[0].link)||[])[1]};v.width=v.height=0;if(!b)throw Error();return r};
+async function shPdf(pages,p){const enc=new TextEncoder,A=[];let n=0;const at=[],add=x=>{const u=typeof x==='string'?enc.encode(x):x;A.push(u);n+=u.length},obj=(i,x)=>{at[i]=n;add(i+' 0 obj\n'+x+'\nendobj\n')},K=pages.length,pw=595.28,q=pw/SH.W,ph=(pages[0].h/pages[0].w*pw).toFixed(2);
+  const hex='<FEFF'+[...Array(p.n.length)].map((_,i)=>p.n.charCodeAt(i).toString(16).padStart(4,'0')).join('')+'>';
+  add('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,`<</Type/Pages/Count ${K}/Kids[${pages.map((_,i)=>4+i*3+' 0 R').join(' ')}]>>`);obj(3,`<</Title${hex}/Creator(Ghuri)>>`);
+  for(let i=0;i<K;i++){const g=pages[i],b=4+i*3,y=g.link;const an=y===undefined?'':`/Annots[<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[${(SH.M*q).toFixed(1)} ${(ph-(y+76)*q).toFixed(1)} ${((SH.W-SH.M)*q).toFixed(1)} ${(ph-y*q).toFixed(1)}]/A<</S/URI/URI(${mapUrl(p).replace(/[\\()]/g,m=>'%'+m.charCodeAt(0).toString(16))})>>>>]`;
+    obj(b,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${b+1} 0 R>>>>/Contents ${b+2} 0 R${an}>>`);
+    const j=new Uint8Array(await g.b.arrayBuffer());at[b+1]=n;add(`${b+1} 0 obj\n<</Type/XObject/Subtype/Image/Width ${g.w}/Height ${g.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`);add(j);add('\nendstream\nendobj\n');
+    const c=`q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;obj(b+2,`<</Length ${c.length}>>\nstream\n${c}\nendstream`)}
+  const x=n,N=4+K*3;add(`xref\n0 ${N}\n0000000000 65535 f \n`+Array.from({length:N-1},(_,i)=>String(at[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${N}/Root 1 0 R/Info 3 0 R>>\nstartxref\n${x}\n%%EOF`);return new Blob(A,{type:'application/pdf'})}
+const canS=f=>{try{return!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}},isI=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
+async function openShare(p){if(!p)return;const me=++shRun,e=$('#shr');shFiles=[];
+  e.innerHTML=`<div><h2>Share this place</h2><div class="pv" id="pv"><p class="mut">Getting it ready…</p></div><div id="shb"></div><p class="mut sm">Your notes, visits and home are not included.</p><button class="btn" style="width:100%" data-act="unshare">Cancel</button></div>`;e.classList.add('on');
+  try{await Promise.race([carP,new Promise(o=>setTimeout(o,8000))]).catch(()=>{});const im=await shImgs(p),S=shSteps(p,im),one=shPages(S)[0],jp=await shDraw(one,Math.min(1,Math.sqrt(16e6/(SH.W*one.h)))),pg=[];
+    const opt=(im.length?[600,470,350]:[600]).map(h=>shPages(shSteps(p,im,h),1527)),mn=Math.min(...opt.map(o=>o.length));for(const x of opt.find(o=>o.length===mn))pg.push(await shDraw(x,1.5));const pdf=await shPdf(pg,p),nm=(p.n.replace(/&/g,'and').replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()||'Ghuri place');
+    if(me!==shRun)return;shFiles=[new File([jp.b],nm+'.jpg',{type:'image/jpeg'}),new File([pdf],nm+'.pdf',{type:'application/pdf'})];
+    const u=URL.createObjectURL(jp.b),i=new Image();i.alt='What will be shared';i.onload=()=>URL.revokeObjectURL(u);i.src=u;$('#pv').replaceChildren(i);
+    const b=(k,t,go)=>`<button class="btn ${go?'go':''}" data-act="${k}">${t}</button>`,s0=canS(shFiles[0]),s1=canS(shFiles[1]);
+    $('#shb').innerHTML=(s0||s1?`<div class="row">${s0?b('shjpg','Send picture',1):''}${s1?b('shpdf','Send PDF',1):''}</div>`:'')+(isI&&s0&&s1?'':`<div class="row">${b('svjpg','Save picture',!s0)}${b('svpdf','Save PDF',!s1)}</div>`)
+  }catch(x){if(me===shRun)$('#pv').innerHTML='<p class="mut">Could not make the picture. Close this and try again.</p>'}}
+function closeShare(){shRun++;shFiles=[];const e=$('#shr');if(e){e.classList.remove('on');e.innerHTML=''}}
+async function sendShare(i){const f=shFiles[i];if(!f)return;try{await navigator.share({files:[f]});closeShare()}catch(e){if(e.name!=='AbortError'){saveShare(i)}}}
+function saveShare(i){const f=shFiles[i];if(!f)return;const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);toast('Saved to your downloads')}
 /* ---------- live ---------- */
 const WC=c=>c===0?'Clear':c<3?'Partly cloudy':c===3?'Cloudy':c<50?'Fog':c<60?'Drizzle':c<70?'Rain':c<80?'Snow':c<83?'Showers':'Thunder';
 async function wx(p){try{const d=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.ll[0]}&longitude=${p.ll[1]}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,precipitation_probability_max&timezone=auto&forecast_days=5`)).json();if(cur!==p.key)return;
@@ -216,7 +273,7 @@ function go(t){$('#toast').classList.remove('on');st.tab=t;document.querySelecto
 function visit(k){st.vis[k]={at:+today()};delete st.skip[k];save();const n=queue()[0];if(cur)closeSheet();else{render()}if(st.tab==='next')scrollTo(0,0);toast(n?`Visited! Next: ${n.p.n}`:'Visited! That was the last one.',()=>{delete st.vis[k]})}
 function saveFile(name,text){const f=new File([text],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})&&/iP(hone|ad)/.test(navigator.userAgent))return navigator.share({files:[f]}).catch(()=>{});const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()}
 async function setBasis(k){if(k==='here'){toast('Finding you…');try{st.here=await geo();$('#toast').classList.remove('on')}catch(e){toast(e.message);return}}if(k==='last'&&!lastVisit()){toast('Tick a place as visited first.');return}st.basis=k;save();render()}
-const acts={more:()=>{st.mx=(st.mx||60)+60;listP()},file:()=>$('#file').click(),restore:()=>$('#bfile').click(),close:closeSheet,
+const acts={share:()=>openShare(byId[cur]),unshare:closeShare,shjpg:()=>sendShare(0),shpdf:()=>sendShare(1),svjpg:()=>saveShare(0),svpdf:()=>saveShare(1),more:()=>{st.mx=(st.mx||60)+60;listP()},file:()=>$('#file').click(),restore:()=>$('#bfile').click(),close:closeSheet,
   home:()=>{sheet(`<div class="in" style="padding-top:calc(env(safe-area-inset-top) + 70px)"><h1 style="font-size:28px;margin-bottom:14px">Where do you live?</h1>${townPick()}</div>`);bindTown()},
   geo:async()=>{toast('Finding you…');try{const ll=await geo();const t=TOWNS.map(t=>[t,km(ll,[t[1],t[2]])]).sort((a,b)=>a[1]-b[1])[0];setHome(t[1]<40?t[0][0]:'my home',ll);$('#toast').classList.remove('on')}catch(e){toast(e.message)}},
   photos:e=>allPhotos(e),backup:()=>saveFile('ghuri-backup.json',JSON.stringify({format:'ghuri-backup',home:st.home,vis:st.vis,skip:st.skip,opened:st.opened,notes:st.notes}))};
@@ -233,7 +290,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
 document.addEventListener('change',e=>{if(e.target.id==='cs'){st.ct=e.target.value;st.mx=60;render();scrollTo(0,0)}});
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Loading the guide…');try{const d=await loadFile(await f.text());toast(d.c>1?`${d.n} places in ${d.c} countries loaded`:`${d.n} places loaded`);render()}catch(x){toast(x.message||'Could not load that file.')}};
 $('#bfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(d.format!=='ghuri-backup')throw 0;for(const k of['home','vis','skip','opened','notes'])if(d[k])st[k]=d[k];save();render();toast('Backup restored')}catch(x){toast('That is not a Ghuri backup.')}};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').classList.contains('on'))closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#shr').classList.contains('on'))closeShare();else if(e.key==='Escape'&&$('#sheet').classList.contains('on'))closeSheet()});
 (async()=>{try{db=await idb();await refresh()}catch(e){toast('This browser is blocking storage. Turn off private browsing.')}render()})();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

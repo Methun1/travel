@@ -268,16 +268,18 @@ const WDN='Sunday Monday Tuesday Wednesday Thursday Friday Saturday'.split(' '),
 dF=d=>WDN[d.getDay()].slice(0,3)+' '+d.getDate()+' '+MN[d.getMonth()].slice(0,3);
 const tTr=o=>{const k=Math.round(o.d/5)*5;if(o.home)return`Go back to ${esc(o.home)}${o.ev?' in the evening':''}, about ${k} km${o.x||o.d>900?' by plane':''}.`+(o.nd>1?` It takes ${o.nd} days.`:'');
   return(o.a&&!o.x?legT(o.a,o.b,o.d):`From ${esc(o.an)}: about ${k} km in a straight line. ${o.x?(o.d<400?'You cross a border: check the visa rule. Go by road, train or plane.':'Fly. Check the visa rule first.'):o.d>450?'Take a flight, a train or a night bus.':'Go by bus, train or car.'}`)+(o.nd>1?` Travel takes about ${o.nd} days.`:'')};
-function tPl(o,T,i){const p=o.p,L=p.plan||[],m=L.filter(x=>/^Day \d/.test(x)),dt=tDt(T,i);let x=[];
+function tDo(o,T,i){const p=o.p,L=p.plan||[],m=L.filter(x=>/^Day \d/.test(x)),dt=tDt(T,i);let x=[];
   if(o.of>1){const q=m.find(y=>{const z=/^Day (\d+)(?:\s?[–-]\s?(\d+))?/.exec(y);return o.i>=+z[1]&&o.i<=+(z[2]||z[1])});x=q?[q.replace(/^Day \d+(?:\s?[–-]\s?\d+)?[:,]?\s*/,'')]:!m.length&&L[o.i-1]?[L[o.i-1]]:o.i===1?p.see.slice(0,3):p.do&&p.do[o.i-2]?[p.do[o.i-2]]:['More time here: rest, or see what you missed']}
   else x=o.h||!L.length?p.see.slice(0,3):L.slice(0,3).map(y=>y.replace(/^(Day 1|In one day)[:,]?\s*/,''));
-  const cl=dt?(p.tip||[]).filter(y=>new RegExp('^Closed on '+WDN[dt.getDay()]).test(y)):[],s=status(p);
-  return`<div class="tpl"><button class="link" style="padding:0" data-open="${esc(p.key)}">${esc(p.n)}</button> <span class="mut sm">${o.of>1?`day ${o.i} of ${o.of}`:esc(p.t)}</span>${st.vis[p.key]?' <span class="tag ok">Visited</span>':''}${s&&o.i===1?` <span class="tag am">${esc(s.t)}</span>`:''}<ul class="l">${x.map(y=>`<li>${esc(y[0].toUpperCase()+y.slice(1))}</li>`).join('')}</ul>${o.i===1&&p.eat&&p.eat[0]?`<p class="mut sm" style="margin:2px 0 0">Eat: ${esc(p.eat[0])}</p>`:''}${cl.map(y=>`<div class="note" style="margin:8px 0">${esc(y)}. Your plan has you here on a ${WDN[dt.getDay()]}.</div>`).join('')}</div>`}
+  return{x:x.map(y=>y[0].toUpperCase()+y.slice(1)),cl:dt?(p.tip||[]).filter(y=>new RegExp('^Closed on '+WDN[dt.getDay()]).test(y)).map(y=>`${y}. ${'Your plan has you here on a '+WDN[dt.getDay()]}.`):[]}}
+function tPl(o,T,i){const p=o.p,s=status(p),{x,cl}=tDo(o,T,i);
+  return`<div class="tpl"><button class="link" style="padding:0" data-open="${esc(p.key)}">${esc(p.n)}</button> <span class="mut sm">${o.of>1?`day ${o.i} of ${o.of}`:esc(p.t)}</span>${st.vis[p.key]?' <span class="tag ok">Visited</span>':''}${s&&o.i===1?` <span class="tag am">${esc(s.t)}</span>`:''}<ul class="l">${x.map(y=>`<li>${esc(y)}</li>`).join('')}</ul>${o.i===1&&p.eat&&p.eat[0]?`<p class="mut sm" style="margin:2px 0 0">Eat: ${esc(p.eat[0])}</p>`:''}${cl.map(y=>`<div class="note" style="margin:8px 0">${esc(y)}</div>`).join('')}</div>`}
 function tCost(T,D){const ps=tP(T),c={};let lo=0,hi=0,fl=null;D.forEach(a=>{const p=(a.find(o=>o.p)||{}).p||(a.find(o=>o.b)||{}).b||ps[ps.length-1];const k=p.pack.co;if(k){lo+=k[5];hi+=k[6]}c[p.pack.title]=1;});
   for(const p of ps){const k=p.pack.co;if(k&&k[4]&&(!fl||k[4]>fl[4]))fl=k}if(T.from==='none')fl=null;if(fl){lo+=fl[3];hi+=fl[4]}const n=new Set(ps.map(p=>p.pack.id)).size;
   return`<h4 style="margin:18px 0 4px">Rough cost for one person</h4><div class="mon"><b style="width:112px">Cheap</b><span>$${lo.toLocaleString()} <span class="mut sm">(about ${tk(lo)} taka)</span></span></div><div class="mon"><b style="width:112px">Comfortable</b><span>$${hi.toLocaleString()} <span class="mut sm">(about ${tk(hi)} taka)</span></span></div><p class="mut sm" style="margin:8px 0 0">${fl?`With a return flight from Dhaka, $${fl[3]}–${fl[4]}. `:''}Bed, food, local travel and tickets. An estimate for 2026, not from the books. Visa and shopping are extra${n>1?', and so are flights between countries':''}.</p>`}
-function tMap(T){const ps=tP(T);if(ps.length<2||ps.length>10||new Set(ps.map(p=>p.pack.id)).size>1)return'';const S=tS(T),a=S&&ps[0].pack.country==='Bangladesh'&&ps.length<10?[S.ll,...ps.map(p=>p.ll)]:ps.map(p=>p.ll),q=x=>x[0]+','+x[1];
-  return`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${q(a[0])}&destination=${q(a[a.length-1])}${a.length>2?'&waypoints='+encodeURIComponent(a.slice(1,-1).map(q).join('|')):''}">Route on map</a>`}
+function tUrl(T,pub){const ps=tP(T);if(ps.length<2||ps.length>10||new Set(ps.map(p=>p.pack.id)).size>1)return'';const S=tS(T),a=S&&!(pub&&T.from==='home')&&ps[0].pack.country==='Bangladesh'&&ps.length<10?[S.ll,...ps.map(p=>p.ll)]:ps.map(p=>p.ll),q=x=>x[0]+','+x[1];
+  return`https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${q(a[0])}&destination=${q(a[a.length-1])}${a.length>2?'&waypoints='+encodeURIComponent(a.slice(1,-1).map(q).join('|')):''}`}
+const tMap=T=>{const u=tUrl(T);return u?`<a class="btn" target="_blank" rel="noopener" href="${esc(u)}">Route on map</a>`:''};
 function tShow(T){const D=tPlan(T);if(!D)return'';const miss=T.k.filter(k=>!byId[k]).length;
   return`<div class="box" id="mpl"><b style="font:700 22px ui-serif,Georgia,serif">${esc(T.n||tName(T))}</b><p class="mut sm" style="margin:4px 0 6px">${D.length} ${D.length>1?'days':'day'}, ${tP(T).length} ${tP(T).length>1?'places':'place'}${T.date?', from '+dF(tDt(T,0))+' '+tDt(T,0).getFullYear():''}${tS(T)?', start and end in '+esc(tS(T).n):''}</p>${miss?`<div class="note">${miss} of your places are not in the data on this phone.</div>`:''}`+
   D.map((a,i)=>`<h4 class="tdh">Day ${i+1}${T.date?` <span class="mut">${dF(tDt(T,i))}</span>`:''}</h4>`+a.map(o=>o.go?'<p class="mut sm" style="margin:2px 0">Still travelling.</p>':o.tr?`<p class="mut sm" style="margin:2px 0 8px">${tTr(o)}</p>`:tPl(o,T,i)).join('')).join('')+tCost(T,D)+'</div>'}
@@ -303,7 +305,7 @@ const TX={new(){st.td=tNew();st.tq='';st.tl=0;save();render();scrollTo(0,0)},lis
   save(){const T=st.td;T.n=T.n.trim()||tName(T);T.at=Date.now();const i=st.trips.findIndex(x=>x.id===T.id);if(i<0)st.trips.unshift(T);else st.trips[i]=T;st.td=null;st.tv=T.id;st.tq='';save();render();scrollTo(0,0);toast('Trip saved')},
   edit(){const T=st.trips.find(x=>x.id===st.tv);const f=()=>{st.td=JSON.parse(JSON.stringify(T));st.tv=null;st.tq='';save();render();scrollTo(0,0)};if(st.td&&st.td.k.length&&st.td.id!==T.id&&!confirm('You have a trip that is not saved. Throw it away?'))return;f()},
   del(){const i=st.trips.findIndex(x=>x.id===st.tv),T=st.trips[i];st.trips.splice(i,1);st.tv=null;save();render();scrollTo(0,0);toast('Trip deleted',()=>st.trips.splice(i,0,T))},
-  async share(){const t=$('#mpl').innerText.replace(/\n{2,}/g,'\n').replace(/\n(Day \d+)/g,'\n\n$1')+'\n\nFrom my Ghuri app';try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);toast('Copied')}}catch(e){if(e.name!=='AbortError')toast('Could not share')}}};
+  share(){shareTrip(st.trips.find(x=>x.id===st.tv))}};
 function tClick(d){if(d.tx){TX[d.tx]();return 1}
   if(d.tv){st.tv=d.tv;render();scrollTo(0,0);return 1}
   if(d.tad){tAdd(d.tad);st.tq='';tRe();toast(byId[d.tad].n+' added');return 1}
@@ -354,24 +356,39 @@ const mapUrl=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComp
 async function shImgs(p){const o=[];for(const x of(await photosOf(p)).slice(0,3)){try{const i=new Image();i.src=url(x);await i.decode();o.push({i,c:x.c||''})}catch(e){}}return o}
 function wrapT(c,t,w){const out=[];let l='';for(const x of String(t).split(/\s+/).filter(Boolean)){const n=l?l+' '+x:x;if(l&&c.measureText(n).width>w){out.push(l);l=x}else l=n}if(l)out.push(l);return out}
 /* Turns a place into small drawing steps, each with a height. k=1 keeps a step on the same page as the next one. */
-function shSteps(p,im,hero=600){const c=document.createElement('canvas').getContext('2d'),{W,M}=SH,w=W-2*M,S=[];
+function shKit(im,hero){const c=document.createElement('canvas').getContext('2d'),{W,M}=SH,w=W-2*M,S=[];
   const gap=h=>S.push({h,g:1}),text=(t,f,col,lh,x=0,k=0,dot=0)=>{c.font=f;wrapT(c,t,w-x).forEach((l,i,a)=>S.push({h:lh,k:k||(i<a.length-1?1:0),d:(g,y)=>{g.font=f;g.fillStyle=col;g.textBaseline='alphabetic';g.fillText(l,M+x,y+lh*.74);if(dot&&!i){g.fillStyle=SH.deep;g.beginPath();g.arc(M+10,y+lh*.5,6,0,7);g.fill()}}}))};
   const pic=(g,i,x,y,a,b)=>{const q=Math.max(a/i.naturalWidth,b/i.naturalHeight),sw=a/q,sh=b/q;g.drawImage(i,(i.naturalWidth-sw)/2,(i.naturalHeight-sh)/2,sw,sh,x,y,a,b)};
   if(im[0])S.push({h:hero,d:(g,y)=>pic(g,im[0].i,0,y,W,hero)});
   if(im[1]){const n=im.length-1,a=(W-10*(n-1))/n;S.push({h:n===1?460:330,d:(g,y)=>im.slice(1).forEach((x,i)=>pic(g,x.i,i*(a+10),y+10,a,n===1?450:320))})}
   gap(im.length?34:64);
+  const box=(t,red)=>{const f=`400 29px ${SH.sans}`;c.font=f;const L=wrapT(c,t,w-56),H=L.length*42+40;S.push({h:H,d:(g,y)=>{g.fillStyle=red?'#fdecea':'#fff3d9';g.beginPath();g.rect(M,y,w,H);g.fill();g.fillStyle=red?'#b3261e':'#6b4700';g.font=f;g.textBaseline='alphabetic';L.forEach((l,i)=>g.fillText(l,M+28,y+20+i*42+31))}})},
+  link=t=>{gap(34);S.push({h:84,link:1,d:(g,y)=>{g.fillStyle=SH.deep;g.beginPath();g.rect(M,y,w,76);g.fill();g.fillStyle='#fff';g.textBaseline='alphabetic';g.font=`700 31px ${SH.sans}`;g.fillText(t,M+28,y+49,w-56)}});gap(20)},
+  cred=t=>{const f=`400 24px ${SH.sans}`,cr=[...new Set(im.map(x=>x.c).filter(Boolean))];if(cr.length)text(cr.join('. ')+'.',f,SH.mut,35);text(t,f,SH.mut,35)};
+  return{S,gap,text,box,link,cred,w}}
+function shSteps(p,im,hero=600){const{S,gap,text,box,link,cred}=shKit(im,hero);
   text(p.n,`700 60px ${SH.serif}`,SH.ink,70,0,1);if(p.bn)text(p.bn,`400 34px ${SH.sans}`,SH.mut,50,0,1);
   text([p.r,p.r===p.pack.country?'':p.pack.country,p.t].filter(Boolean).join('  ·  '),`600 30px ${SH.sans}`,SH.deep,46);gap(16);
-  if(p.alert){const f=`400 29px ${SH.sans}`,t='Update, '+p.alert.d+'. '+p.alert.t,red=p.closed===1&&!st.opened[p.key];c.font=f;const L=wrapT(c,t,w-56),H=L.length*42+40;S.push({h:H,d:(g,y)=>{g.fillStyle=red?'#fdecea':'#fff3d9';g.beginPath();g.rect(M,y,w,H);g.fill();g.fillStyle=red?'#b3261e':'#6b4700';g.font=f;g.textBaseline='alphabetic';L.forEach((l,i)=>g.fillText(l,M+28,y+20+i*42+31))}});gap(22)}
+  if(p.alert){box('Update, '+p.alert.d+'. '+p.alert.t,p.closed===1&&!st.opened[p.key]);gap(22)}
   text(p.s,`400 36px ${SH.sans}`,SH.ink,53);gap(12);
   if(p.best)text('Best time: '+p.best,`600 31px ${SH.sans}`,SH.ink,46);
   if(p.pack.visa)text('Visa on a Bangladeshi passport: '+p.pack.visa+'.',`400 31px ${SH.sans}`,SH.ink,46);
   for(const[h,l]of[['What to see',p.see],['Fun things to do',p.do],['Food to taste',p.eat],['Getting there',p.route],['Suggested plan',p.plan],['Good to know',p.tip]])if(l&&l.length){gap(30);text(h,`700 41px ${SH.serif}`,SH.deep,58,0,1);l.forEach((x,i)=>{text(x,`400 33px ${SH.sans}`,SH.ink,48,36,0,1);if(i<l.length-1)gap(6)})}
-  gap(34);S.push({h:84,link:1,d:(g,y)=>{g.fillStyle=SH.deep;g.beginPath();g.rect(M,y,w,76);g.fill();g.fillStyle='#fff';g.textBaseline='alphabetic';g.font=`700 31px ${SH.sans}`;g.fillText('Find it on Google Maps: '+p.mq,M+28,y+49,w-56)}});gap(20);
-  const f=`400 24px ${SH.sans}`,cr=[...new Set(im.map(x=>x.c).filter(Boolean))];
-  if(cr.length)text(cr.join('. ')+'.',f,SH.mut,35);
-  text('Short version in our own words, from '+(p.src||p.pack.source)+(!p.pg||p.pg==='none'?'':/^\d/.test(p.pg)?', p. '+p.pg:', '+p.pg)+'. Places, prices and routes change, so check before you go. Made with Ghuri.',f,SH.mut,35);
+  link('Find it on Google Maps: '+p.mq);
+  cred('Short version in our own words, from '+(p.src||p.pack.source)+(!p.pg||p.pg==='none'?'':/^\d/.test(p.pg)?', p. '+p.pg:', '+p.pg)+'. Places, prices and routes change, so check before you go. Made with Ghuri.');
   return S}
+const unH=t=>new DOMParser().parseFromString(t||'','text/html').body.textContent.replace(/\s+/g,' ').trim();
+function trSteps(T0,im,hero=600){const T={...T0},hm=T.from==='home'&&st.home,{S,gap,text,box,link,cred}=shKit(im,hero),D=tPlan(T),ps=tP(T),s=`400 33px ${SH.sans}`,m=`400 29px ${SH.sans}`,pub=o=>unH(tTr(!hm?o:{...o,...(o.home?{home:'home'}:o.a?{}:{an:'home'})})).replace('Go back to home','Go back home');
+  text(T.n||tName(T),`700 60px ${SH.serif}`,SH.ink,70,0,1);
+  text([`${D.length} ${D.length>1?'days':'day'}`,`${ps.length} ${ps.length>1?'places':'place'}`,T.date?'from '+dF(tDt(T,0))+' '+tDt(T,0).getFullYear():''].filter(Boolean).join('  ·  '),`600 30px ${SH.sans}`,SH.deep,46);
+  if(tS(T))text(hm?'Start and end at home':'Start and end in '+tS(T).n,m,SH.mut,44);
+  D.forEach((a,i)=>{gap(30);text('Day '+(i+1)+(T.date?', '+dF(tDt(T,i)):''),`700 41px ${SH.serif}`,SH.deep,58,0,1);
+    a.forEach((o,j)=>{if(j&&!a[j-1].tr)gap(14);if(o.go)text('Still travelling.',m,SH.mut,42);else if(o.tr)text(pub(o),m,SH.mut,42,0,a[j+1]?1:0);else{const p=o.p,q=status(p),{x,cl}=tDo(o,T,i);text(p.n+(o.of>1?` (day ${o.i} of ${o.of})`:''),`700 35px ${SH.sans}`,SH.ink,50,0,1);if(q&&o.i===1){box(q.t+(p.alert?'. '+p.alert.t:''),p.closed===1);gap(12)}x.forEach(y=>text(y,s,SH.ink,48,36,0,1));if(o.i===1&&p.eat&&p.eat[0])text('Eat: '+p.eat[0],m,SH.mut,44,36);for(const y of cl){gap(10);box(y)}}})});
+  const e=new DOMParser().parseFromString(tCost(T,D),'text/html');gap(30);text('Rough cost for one person',`700 41px ${SH.serif}`,SH.deep,58,0,1);e.querySelectorAll('.mon').forEach(x=>text(x.querySelector('b').textContent+': '+x.querySelector('span').textContent.replace(/\s+/g,' '),s,SH.ink,48,0,1));text(e.querySelector('p').textContent,m,SH.mut,42);
+  if(tUrl(T,1))link('Open the route on Google Maps');else gap(30);
+  cred('Distances are in a straight line. Prices, times and routes change, so check before you go. Made with Ghuri.');return S}
+async function trImgs(T){const o=[];for(const p of tP(T)){if(o.length>2)break;const x=(await photosOf(p))[0];if(x)try{const i=new Image();i.src=url(x);await i.decode();o.push({i,c:x.c||''})}catch(e){}}return o}
+const shareTrip=T=>T&&tP(T).length&&openShare({n:T.n||tName(T),trip:T,im:()=>trImgs(T),st:(im,h)=>trSteps(T,im,h),url:tUrl(T,1)});
 function shPages(S,H){const top=54,bot=54,P=[];if(!H){let y=0;const pg=[];for(const s of S){pg.push([s,y]);y+=s.h}return[{pg,h:Math.ceil(y+bot)}]}
   let pg=[],y=0;for(let i=0;i<S.length;i++){const s=S[i];let need=s.h,j=i;while(S[j].k&&S[j+1])need+=S[++j].h;if(y+need>H-bot&&pg.length){P.push({pg,h:H});pg=[];y=top}if(s.g&&pg.length===0&&P.length)continue;pg.push([s,y]);y+=s.h}
   if(pg.length)P.push({pg,h:H});return P}
@@ -379,20 +396,20 @@ const shDraw=async(P,z)=>{const v=document.createElement('canvas');v.width=Math.
 async function shPdf(pages,p){const enc=new TextEncoder,A=[];let n=0;const at=[],add=x=>{const u=typeof x==='string'?enc.encode(x):x;A.push(u);n+=u.length},obj=(i,x)=>{at[i]=n;add(i+' 0 obj\n'+x+'\nendobj\n')},K=pages.length,pw=595.28,q=pw/SH.W,ph=(pages[0].h/pages[0].w*pw).toFixed(2);
   const hex='<FEFF'+[...Array(p.n.length)].map((_,i)=>p.n.charCodeAt(i).toString(16).padStart(4,'0')).join('')+'>';
   add('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,`<</Type/Pages/Count ${K}/Kids[${pages.map((_,i)=>4+i*3+' 0 R').join(' ')}]>>`);obj(3,`<</Title${hex}/Creator(Ghuri)>>`);
-  for(let i=0;i<K;i++){const g=pages[i],b=4+i*3,y=g.link;const an=y===undefined?'':`/Annots[<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[${(SH.M*q).toFixed(1)} ${(ph-(y+76)*q).toFixed(1)} ${((SH.W-SH.M)*q).toFixed(1)} ${(ph-y*q).toFixed(1)}]/A<</S/URI/URI(${mapUrl(p).replace(/[\\()]/g,m=>'%'+m.charCodeAt(0).toString(16))})>>>>]`;
+  for(let i=0;i<K;i++){const g=pages[i],b=4+i*3,y=g.link;const an=y===undefined?'':`/Annots[<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[${(SH.M*q).toFixed(1)} ${(ph-(y+76)*q).toFixed(1)} ${((SH.W-SH.M)*q).toFixed(1)} ${(ph-y*q).toFixed(1)}]/A<</S/URI/URI(${(p.trip?p.url:mapUrl(p)).replace(/[\\()]/g,m=>'%'+m.charCodeAt(0).toString(16))})>>>>]`;
     obj(b,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</I ${b+1} 0 R>>>>/Contents ${b+2} 0 R${an}>>`);
     const j=new Uint8Array(await g.b.arrayBuffer());at[b+1]=n;add(`${b+1} 0 obj\n<</Type/XObject/Subtype/Image/Width ${g.w}/Height ${g.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`);add(j);add('\nendstream\nendobj\n');
     const c=`q ${pw} 0 0 ${ph} 0 0 cm /I Do Q`;obj(b+2,`<</Length ${c.length}>>\nstream\n${c}\nendstream`)}
   const x=n,N=4+K*3;add(`xref\n0 ${N}\n0000000000 65535 f \n`+Array.from({length:N-1},(_,i)=>String(at[i+1]).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${N}/Root 1 0 R/Info 3 0 R>>\nstartxref\n${x}\n%%EOF`);return new Blob(A,{type:'application/pdf'})}
 const canS=f=>{try{return!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}},isI=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
 async function openShare(p){if(!p)return;const me=++shRun,e=$('#shr');shFiles=[];
-  e.innerHTML=`<div><h2>Share this place</h2><div class="pv" id="pv"><p class="mut">Getting it ready…</p></div><div id="shb"></div><p class="mut sm">Your notes, visits and home are not included.</p><button class="btn" style="width:100%" data-act="unshare">Cancel</button></div>`;e.classList.add('on');
-  try{await Promise.race([carP,new Promise(o=>setTimeout(o,8000))]).catch(()=>{});const im=await shImgs(p),S=shSteps(p,im),one=shPages(S)[0],jp=await shDraw(one,Math.min(1,Math.sqrt(16e6/(SH.W*one.h)))),pg=[];
-    const opt=(im.length?[600,470,350]:[600]).map(h=>shPages(shSteps(p,im,h),1527)),mn=Math.min(...opt.map(o=>o.length));for(const x of opt.find(o=>o.length===mn))pg.push(await shDraw(x,1.5));const pdf=await shPdf(pg,p),nm=(p.n.replace(/&/g,'and').replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()||'Ghuri place');
-    if(me!==shRun)return;shFiles=[new File([jp.b],nm+'.jpg',{type:'image/jpeg'}),new File([pdf],nm+'.pdf',{type:'application/pdf'})];
-    const u=URL.createObjectURL(jp.b),i=new Image();i.alt='What will be shared';i.onload=()=>URL.revokeObjectURL(u);i.src=u;$('#pv').replaceChildren(i);
-    const b=(k,t,go)=>`<button class="btn ${go?'go':''}" data-act="${k}">${t}</button>`,s0=canS(shFiles[0]),s1=canS(shFiles[1]);
-    $('#shb').innerHTML=(s0||s1?`<div class="row">${s0?b('shjpg','Send picture',1):''}${s1?b('shpdf','Send PDF',1):''}</div>`:'')+(isI&&s0&&s1?'':`<div class="row">${b('svjpg','Save picture',!s0)}${b('svpdf','Save PDF',!s1)}</div>`)
+  e.innerHTML=`<div><h2>Share this ${p.trip?'trip':'place'}</h2><div class="pv" id="pv"><p class="mut">Getting it ready…</p></div><div id="shb"></div><p class="mut sm">Your notes, visits and home are not included.</p><button class="btn" style="width:100%" data-act="unshare">Cancel</button></div>`;e.classList.add('on');
+  try{if(!p.trip)await Promise.race([carP,new Promise(o=>setTimeout(o,8000))]).catch(()=>{});const im=await(p.trip?p.im():shImgs(p)),mk=h=>p.trip?p.st(im,h):shSteps(p,im,h),one=shPages(mk())[0],big=one.h>14000,jp=big?null:await shDraw(one,Math.min(1,Math.sqrt(16e6/(SH.W*one.h)))),pg=[];
+    const opt=(im.length?[600,470,350]:[600]).map(h=>shPages(mk(h),1527)),mn=Math.min(...opt.map(o=>o.length));for(const x of opt.find(o=>o.length===mn))pg.push(await shDraw(x,1.5));const pdf=await shPdf(pg,p),nm=(p.n.replace(/&/g,'and').replace(/[^\p{L}\p{M}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()||(p.trip?'Ghuri trip':'Ghuri place'));
+    if(me!==shRun)return;shFiles=[jp&&new File([jp.b],nm+'.jpg',{type:'image/jpeg'}),new File([pdf],nm+'.pdf',{type:'application/pdf'})];
+    const u=URL.createObjectURL((jp||pg[0]).b),i=new Image();i.alt='What will be shared';i.onload=()=>URL.revokeObjectURL(u);i.src=u;$('#pv').replaceChildren(i);
+    const b=(k,t,go)=>`<button class="btn ${go?'go':''}" data-act="${k}">${t}</button>`,s0=!!jp&&canS(shFiles[0]),s1=canS(shFiles[1]);
+    const pr=(a,c)=>`<div class="row">${p.trip?c+a:a+c}</div>`;$('#shb').innerHTML=(s0||s1?pr(s0?b('shjpg','Send picture',!p.trip||!s1):'',s1?b('shpdf','Send PDF',1):''):'')+(isI&&s1&&(s0||!jp)?'':pr(jp?b('svjpg','Save picture',!s0&&!p.trip):'',b('svpdf','Save PDF',!s1)))
   }catch(x){if(me===shRun)$('#pv').innerHTML='<p class="mut">Could not make the picture. Close this and try again.</p>'}}
 function closeShare(){shRun++;shFiles=[];const e=$('#shr');if(e){e.classList.remove('on');e.innerHTML=''}}
 async function sendShare(i){const f=shFiles[i];if(!f)return;try{await navigator.share({files:[f]});closeShare()}catch(e){if(e.name!=='AbortError'){saveShare(i)}}}
